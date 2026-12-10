@@ -1,12 +1,13 @@
-import { ClickAwayListener, Portal } from '@mui/base';
 import clsx from 'clsx';
 import React, {
   ChangeEvent,
   ComponentType,
+  useEffect,
   useMemo,
   useRef,
   useState,
 } from 'react';
+import { createPortal } from 'react-dom';
 import DefaultInput from './components/DefaultInput';
 import DefaultList from './components/DefaultList';
 import DefaultListItem from './components/DefaultListItem';
@@ -121,7 +122,14 @@ export interface LoqateErrorItem {
   Resolution: string;
 }
 
-function AddressSearch(props: Props): JSX.Element {
+function portal(
+  children: React.JSX.Element,
+  inline?: boolean
+): React.ReactNode {
+  return inline ? children : createPortal(children, document.body);
+}
+
+function AddressSearch(props: Props): React.JSX.Element {
   const {
     locale,
     countries,
@@ -149,7 +157,40 @@ function AddressSearch(props: Props): JSX.Element {
   const [, setError] = useState(null);
 
   const anchorRef = useRef<HTMLInputElement>(null);
+  const listRef = useRef<HTMLUListElement>(null);
   const rect = anchorRef.current?.getBoundingClientRect();
+
+  // Close the suggestions on a click or tap outside the list (ignoring a tap that ends a scroll)
+  const hasSuggestions = suggestions.length > 0;
+  useEffect(() => {
+    if (!hasSuggestions) return undefined;
+
+    let touchMoved = false;
+    const handleTouchMove = (): void => {
+      touchMoved = true;
+    };
+    const handleClickAway = (event: MouseEvent | TouchEvent): void => {
+      if (event.type === 'touchend' && touchMoved) {
+        touchMoved = false;
+        return;
+      }
+
+      const list = listRef.current;
+      if (list && !event.composedPath().includes(list)) {
+        setSuggestions([]);
+      }
+    };
+
+    document.addEventListener('click', handleClickAway);
+    document.addEventListener('touchend', handleClickAway);
+    document.addEventListener('touchmove', handleTouchMove);
+
+    return () => {
+      document.removeEventListener('click', handleClickAway);
+      document.removeEventListener('touchend', handleClickAway);
+      document.removeEventListener('touchmove', handleTouchMove);
+    };
+  }, [hasSuggestions]);
 
   async function find(text: string, containerId?: string): Promise<Item[]> {
     let Items: Item[] = [];
@@ -238,41 +279,42 @@ function AddressSearch(props: Props): JSX.Element {
         }}
       />
 
-      <Portal container={document.body} disablePortal={inline}>
-        <ClickAwayListener onClickAway={() => setSuggestions([])}>
-          <List
-            style={{
-              position: 'absolute',
-              top: rect ? (rect.y ?? 0) + rect.height + window.scrollY : 0,
-              left: rect?.left ?? 0,
-              width: rect?.width ?? undefined,
-            }}
-            hidden={!suggestions.length}
-            className={classes?.list}
-          >
-            {suggestions.map((suggestion, i) => (
-              <ListItem
-                key={suggestion.Id + i}
-                onClick={() => selectSuggestion(suggestion)}
-                onKeyDown={(e) => {
-                  if (e.key === 'Enter') {
-                    selectSuggestion(suggestion);
-                  }
-                  if (e.key === 'Escape') {
-                    setSuggestions([]);
-                  }
-                }}
-                className={classes?.listItem}
-                value={value}
-                suggestion={suggestion}
-                tabIndex={i === 0 ? 0 : -1}
-              >
-                {suggestion.Text} {suggestion.Description}
-              </ListItem>
-            ))}
-          </List>
-        </ClickAwayListener>
-      </Portal>
+      {/* Rendered in document.body, unless inline */}
+      {portal(
+        <List
+          ref={listRef}
+          style={{
+            position: 'absolute',
+            top: rect ? (rect.y ?? 0) + rect.height + window.scrollY : 0,
+            left: rect?.left ?? 0,
+            width: rect?.width ?? undefined,
+          }}
+          hidden={!suggestions.length}
+          className={classes?.list}
+        >
+          {suggestions.map((suggestion, i) => (
+            <ListItem
+              key={suggestion.Id + i}
+              onClick={() => selectSuggestion(suggestion)}
+              onKeyDown={(e) => {
+                if (e.key === 'Enter') {
+                  selectSuggestion(suggestion);
+                }
+                if (e.key === 'Escape') {
+                  setSuggestions([]);
+                }
+              }}
+              className={classes?.listItem}
+              value={value}
+              suggestion={suggestion}
+              tabIndex={i === 0 ? 0 : -1}
+            >
+              {suggestion.Text} {suggestion.Description}
+            </ListItem>
+          ))}
+        </List>,
+        inline
+      )}
     </>
   );
 }

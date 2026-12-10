@@ -5,7 +5,7 @@ import './DefaultListItem.css';
 
 const DefaultListItem = (
   props: LiHTMLAttributes<HTMLLIElement> & { suggestion: Item }
-): JSX.Element => {
+): React.JSX.Element => {
   const { className, value, suggestion, onKeyDown, ...rest } = props;
 
   const regex = new RegExp(

@@ -6,7 +6,7 @@ const DefaultInput = forwardRef(
   (
     props: InputHTMLAttributes<HTMLInputElement>,
     ref: Ref<HTMLInputElement>
-  ): JSX.Element => {
+  ): React.JSX.Element => {
     const { className, ...rest } = props;
 
     return (
